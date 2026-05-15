@@ -1,6 +1,7 @@
 using EnzymeTestUtils
 using Random
 using Test
+using CUDA
 
 Random.seed!(0)
 
@@ -12,4 +13,5 @@ Random.seed!(0)
     include("generate_tangent.jl")
     include("test_forward.jl")
     include("test_reverse.jl")
+    CUDA.functional() && include("cuda_to_vec.jl")
 end

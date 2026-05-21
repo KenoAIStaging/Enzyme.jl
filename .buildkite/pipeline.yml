@@ -20,7 +20,9 @@ steps:
           using Pkg
           pkgs = [PackageSpec(; path) for path in (".", "lib/EnzymeCore", "lib/EnzymeTestUtils")]
           Pkg.develop(pkgs)
-          Pkg.add(PackageSpec(; name="CUDA", version="6"))' || exit 3
+          # TODO(#3112): revert to a registered CUDA before merge. Points at
+          # JuliaGPU/CUDA.jl#3150 for the matching `CUDA.method_table` overlay.
+          Pkg.add(PackageSpec(; name="CUDA", url="https://github.com/gbaraldi/CUDA.jl", rev="enzyme-autodiff-overlay"))' || exit 3
 
       echo "+++ Run tests"
       julia --color=yes test/cuda.jl

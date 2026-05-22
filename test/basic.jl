@@ -683,9 +683,15 @@ end
 
     @test dx ≈ (sech.(x) .^ 2)
 
-    v = first(onehot(x))
-    hv = make_zero(v)
-    nested_hvp!(hv, v, x)
+    # Forward-over-reverse via `autodiff_deferred` inside the inner function.
+    # See EnzymeAD/Enzyme.jl#3091 — Julia 1.10's inliner doesn't reliably
+    # inline the `Compiler._deferred_marker` overlay through the
+    # EnzymeInterpreter, tripping Enzyme's indirect-call runtime check.
+    @static if VERSION >= v"1.11"
+        v = first(onehot(x))
+        hv = make_zero(v)
+        nested_hvp!(hv, v, x)
+    end
 end
 
 const CONST_VAL = 2.0

@@ -551,6 +551,26 @@ function autodiff_thunk end
 function autodiff_deferred_thunk end
 
 """
+    _deferred_marker(id::UInt) -> Ptr{Cvoid}
+
+Internal helper used by Enzyme's deferred-codegen mechanism. `id` is the
+OrcV2 trampoline pointer that `Enzyme.Compiler.deferred_id_codegen`
+allocated; the default body just reinterprets it back to `Ptr{Cvoid}` —
+matching the runtime identity behaviour of the registered `extern
+deferred_codegen` symbol.
+
+The actual `ccall("extern deferred_codegen", llvmcall, …)` marker that
+GPUCompiler's host-side scanner picks up lives in method-table overlays
+of this function (one in `GPUCompiler.GLOBAL_METHOD_TABLE` from
+`Enzyme.jl`, one in `CUDA.method_table` from CUDA.jl's `EnzymeCoreExt`).
+Having the helper here lets the CUDA extension overlay it without an
+`Enzyme` weakdep — only `EnzymeCore` is needed.
+
+This is internal API; not exported.
+"""
+@inline _deferred_marker(id::UInt) = reinterpret(Ptr{Cvoid}, id)
+
+"""
     make_zero(::Type{T}, seen::IdDict, prev::T, ::Val{copy_if_inactive}=Val(false))::T
 
 Recursively make a zero'd copy of the value `prev` of type `T`. The argument `copy_if_inactive` specifies

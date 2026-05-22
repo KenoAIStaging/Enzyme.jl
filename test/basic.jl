@@ -685,7 +685,7 @@ end
 
     # Forward-over-reverse via `autodiff_deferred` inside the inner function.
     # See EnzymeAD/Enzyme.jl#3091 — Julia 1.10's inliner doesn't reliably
-    # inline the `Compiler._deferred_marker` overlay through the
+    # inline the `EnzymeCore._deferred_marker` overlay through the
     # EnzymeInterpreter, tripping Enzyme's indirect-call runtime check.
     @static if VERSION >= v"1.11"
         v = first(onehot(x))

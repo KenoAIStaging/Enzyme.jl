@@ -1503,13 +1503,10 @@ end
     @test hess[2][1] ≈ 1.0
     @test hess[2][2] ≈ 0.0
 
-    # The forward-over-reverse case below uses `autodiff_deferred` inside the
-    # inner function. With the GLOBAL_METHOD_TABLE overlay on
-    # `Compiler._deferred_marker` introduced for EnzymeAD/Enzyme.jl#3091,
-    # Julia 1.10's inliner doesn't reliably inline the overlay body when the
-    # caller is compiled by the EnzymeInterpreter — leaving the marker in a
-    # separate function and tripping Enzyme's "indirect active function whose
-    # runtime value is inactive" runtime check. Julia 1.11+ inlines correctly.
+    # Forward-over-reverse via `autodiff_deferred` inside the inner function.
+    # See EnzymeAD/Enzyme.jl#3091 — Julia 1.10's inliner doesn't reliably
+    # inline the `EnzymeCore._deferred_marker` overlay through the
+    # EnzymeInterpreter, tripping Enzyme's indirect-call runtime check.
     @static if VERSION >= v"1.11"
         function f_ip(x, tmp)
             tmp .= x ./ 2

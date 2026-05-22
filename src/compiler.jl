@@ -7372,19 +7372,15 @@ end
     $(Expr(:meta, :generated, deferred_id_generator))
 end
 
-# `_deferred_marker(id)` is a thin 1-arg helper in the same module as the
-# overlay below. Its default body just reinterprets the trampoline id as
-# a pointer — that matches the runtime behaviour of the registered
-# `extern deferred_codegen` symbol (which is itself identity), so direct
-# CPU calls to `autodiff_deferred` continue to work via the OrcV2
-# trampoline. The overlay supplies the actual `extern deferred_codegen`
-# ccall marker that GPUCompiler's scanner picks up. Sharing the same
-# module as the overlay site (and using a simple 1-arg signature) lets
-# Julia's inliner reliably reach into the overlay's body when
-# `EnzymeInterpreter` compiles a higher-order adjoint.
-@inline _deferred_marker(id::UInt) = reinterpret(Ptr{Cvoid}, id)
-
-Base.Experimental.@overlay GPUCompiler.GLOBAL_METHOD_TABLE @inline function _deferred_marker(id::UInt)
+# `EnzymeCore._deferred_marker(id::UInt)` is the helper that carries the
+# `extern deferred_codegen` marker. Default body (in EnzymeCore) just
+# reinterprets the trampoline id back as a `Ptr{Cvoid}` — matching the
+# runtime identity behaviour of the registered `extern deferred_codegen`
+# symbol, so direct CPU calls to `autodiff_deferred` keep working via the
+# OrcV2 trampoline. The overlay below supplies the actual ccall marker for
+# GPUCompiler's scanner during host-side deferred compilation; CUDA.jl's
+# `EnzymeCoreExt` provides the analogous overlay in `CUDA.method_table`.
+Base.Experimental.@overlay GPUCompiler.GLOBAL_METHOD_TABLE @inline function EnzymeCore._deferred_marker(id::UInt)
     return ccall("extern deferred_codegen", llvmcall, Ptr{Cvoid}, (UInt,), id)
 end
 
@@ -7403,7 +7399,7 @@ end
     @nospecialize(strongzero::Val)
 )
     id = deferred_id_codegen(fa, a, tt, mode, width, modifiedbetween, returnprimal, shadowinit, expectedtapetype, erriffuncwritten, runtimeactivity, strongzero)
-    return _deferred_marker(id)
+    return EnzymeCore._deferred_marker(id)
 end
 
 include("compiler/reflection.jl")

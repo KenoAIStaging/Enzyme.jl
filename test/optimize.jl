@@ -618,3 +618,30 @@ end
     autodiff(Reverse, safepoint_math_kernel, Active, Duplicated(xm, dxm))
     @test dxm ≈ [sech(t)^2 * ((1 - 2 * tanh(t)^2) / sqrt(1 - tanh(t)^2)) for t in xm]
 end
+
+struct SlotVector
+    v::Vector{Float64}
+end
+mutable struct SlotAny
+    x::Any
+end
+# The vector is loaded from an object, and from the data of a `Memory`, behind a type check.
+# Julia 1.15 does this through `julia.objref_slot`.
+objref_slot_object(m) = (x = m.x; x isa SlotVector ? sum(abs2, x.v) : 0.0)
+objref_slot_memory(m) = (x = m.x; x isa Vector{Vector{Float64}} ? sum(abs2, x[1]) : 0.0)
+
+@testset "References behind a type check" begin
+    for (f, x, dx) in (
+            (objref_slot_object, SlotVector([1.0, 2.0]), SlotVector([0.0, 0.0])),
+            (objref_slot_memory, [[1.0, 2.0]], [[0.0, 0.0]]),
+        )
+        grad() = dx isa SlotVector ? dx.v : dx[1]
+        autodiff(set_runtime_activity(Reverse), f, Active, Duplicated(SlotAny(x), SlotAny(dx)))
+        @test grad() == [2.0, 4.0]
+        # another type than the one that the function checks for
+        m, dm = SlotAny(4096), SlotAny(4096)
+        @test autodiff(set_runtime_activity(ReverseWithPrimal), f, Active, Duplicated(m, dm))[2] == 0.0
+        fill!(grad(), 1.0)
+        @test autodiff(set_runtime_activity(Forward), f, Duplicated(SlotAny(x), SlotAny(dx)))[1] == 6.0
+    end
+end

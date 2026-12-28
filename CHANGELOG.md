@@ -13,6 +13,10 @@ For releases up to and including v0.13.221, see the [GitHub releases](https://gi
 
 - Forward mode with runtime activity now uses the native BLAS derivatives from Enzyme_jll, as forward mode without runtime activity already does. Enzyme no longer replaces these calls with the fallback implementations in this mode [#4292].
 
+### Fixed
+
+- Julia versions with [JuliaLang/julia#66120](https://github.com/JuliaLang/julia/pull/66120) load references behind a type check through the new intrinsic `julia.objref_slot`. Enzyme failed on such code with "No augmented forward pass found for julia.objref_slot.p11".
+
 
 ## v0.13.224 - 2026-12-16
 

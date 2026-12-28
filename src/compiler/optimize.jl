@@ -270,6 +270,8 @@ function optimize!(mod::LLVM.Module, tm::Union{LLVM.TargetMachine, Nothing}, enz
 
     run!(GCInvariantVerifierPass(strong = false), mod)
 
+    remove_objref_slots!(mod)
+
     nodecayed_phis!(mod)
 
     return run!(GCInvariantVerifierPass(strong = false), mod)

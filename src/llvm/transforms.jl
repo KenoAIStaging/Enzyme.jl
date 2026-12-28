@@ -1659,6 +1659,22 @@ function nodecayed_cut_failed!(f::LLVM.Function, failed::Vector{Tuple{LLVM.PHIIn
     return nothing
 end
 
+# Replace the calls of `julia.objref_slot`, which Julia 1.15 loads references through, by their
+# argument (JuliaLang/julia#66120). They keep LLVM from moving a load in front of the type check
+# that it depends on, but the differentiation doesn't know them.
+function remove_objref_slots!(mod::LLVM.Module)
+    for name in ("julia.objref_slot.p11", "julia.objref_slot.p13")
+        haskey(mod.functions, name) || continue
+        for use in collect(mod.functions[name].uses)
+            call = use.user
+            isa(call, LLVM.CallInst) || continue
+            LLVM.replace_uses!(call, call.arguments[1])
+            LLVM.erase!(call)
+        end
+    end
+    return
+end
+
 function nodecayed_phis!(mod::LLVM.Module)
     # Simple handler to fix addrspace 11
     #complex handler for addrspace 13, which itself comes from a load of an

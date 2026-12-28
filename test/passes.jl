@@ -1774,3 +1774,31 @@ end
         LLVM.dispose(mod)
     end
 end
+
+# The intrinsic only exists on Julia 1.15 and later, which has opaque pointers.
+@static VERSION >= v"1.12" && @testset "remove_objref_slots!" begin
+    LLVM.Context() do ctx
+        mod = parse(
+            LLVM.Module, """
+            declare ptr addrspace(11) @julia.objref_slot.p11(ptr addrspace(11))
+            declare ptr addrspace(13) @julia.objref_slot.p13(ptr addrspace(13))
+
+            define ptr addrspace(10) @f(ptr addrspace(11) %a, ptr addrspace(13) %b, i1 %c) {
+              %a2 = call ptr addrspace(11) @julia.objref_slot.p11(ptr addrspace(11) %a)
+              %b2 = call ptr addrspace(13) @julia.objref_slot.p13(ptr addrspace(13) %b)
+              %x = load ptr addrspace(10), ptr addrspace(11) %a2
+              %y = load ptr addrspace(10), ptr addrspace(13) %b2
+              %z = select i1 %c, ptr addrspace(10) %x, ptr addrspace(10) %y
+              ret ptr addrspace(10) %z
+            }
+            """
+        )
+        Enzyme.Compiler.remove_objref_slots!(mod)
+        ir = string(mod.functions["f"])
+        @test !occursin("objref_slot", ir)
+        @test occursin("load ptr addrspace(10), ptr addrspace(11) %a", ir)
+        @test occursin("load ptr addrspace(10), ptr addrspace(13) %b", ir)
+        LLVM.verify(mod)
+        LLVM.dispose(mod)
+    end
+end
